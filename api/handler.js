@@ -32,7 +32,7 @@ function send(res,status,body,type='application/json; charset=utf-8'){
   if(a){
    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/promo-popup.css"></head>');
    if(theme.active(a.settings())){
-    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/christmas.css?v=7"></head>');
+    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/christmas.css?v=8"></head>');
     body=String(body).replace('<html ','<html data-season="christmas" ');
     const homepage=String(body).includes('id="heroCarousel"');
     if(homepage)body=String(body).replace(/<section[^>]*class="section hero-section"[^>]*>/,tag=>tag+fs.readFileSync(path.join(root,'flight.html'),'utf8'));
