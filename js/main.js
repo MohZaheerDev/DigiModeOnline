@@ -188,8 +188,9 @@ function initHeroCarousel() {
 
   let currentIndex = -1;
   let autoPlayTimer = null;
-  let paused = false;
-  const pause=document.createElement("button");pause.type="button";pause.className="btn btn-secondary btn-sm";pause.textContent="Pause";carousel.querySelector(".hero-carousel-controls")?.append(pause);pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Play":"Pause";paused?stopAutoPlay():startAutoPlay();};
+  let visible = !('IntersectionObserver' in window);
+  let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pause=document.createElement("button");pause.type="button";pause.className="btn btn-secondary btn-sm";pause.textContent=paused?"Play":"Pause";carousel.querySelector(".hero-carousel-controls")?.append(pause);pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Play":"Pause";paused?stopAutoPlay():startAutoPlay();};
   const ROTATE_INTERVAL = 4200; // 4.2 seconds
 
   function updateSlide(newIndex) {
@@ -242,7 +243,7 @@ function initHeroCarousel() {
   }
 
   function startAutoPlay() {
-    if (paused) return;
+    if (paused || !visible || document.hidden) return;
     stopAutoPlay();
     autoPlayTimer = setInterval(() => {
       updateSlide(currentIndex + 1);
@@ -305,16 +306,18 @@ function initHeroCarousel() {
   });
 
   // Simple touch swipe support for mobile
-  let touchStartX = 0;
+  let touchStartX = 0, touchStartY = 0;
   carousel.addEventListener('touchstart', (e) => {
+    touchStartY = e.changedTouches[0].screenY;
     touchStartX = e.changedTouches[0].screenX;
     stopAutoPlay();
   }, { passive: true });
 
+  carousel.addEventListener('touchcancel', startAutoPlay, { passive: true });
   carousel.addEventListener('touchend', (e) => {
     const touchEndX = e.changedTouches[0].screenX;
     const diff = touchEndX - touchStartX;
-    if (Math.abs(diff) > 40) {
+    if (Math.abs(diff) > 40 && Math.abs(diff) > Math.abs(e.changedTouches[0].screenY - touchStartY)) {
       if (diff > 0) {
         updateSlide(currentIndex - 1);
       } else {
@@ -323,6 +326,14 @@ function initHeroCarousel() {
     }
     startAutoPlay();
   }, { passive: true });
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      visible ? startAutoPlay() : stopAutoPlay();
+    }).observe(carousel);
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? stopAutoPlay() : startAutoPlay());
 
   // Start auto-rotation
   updateSlide(0);

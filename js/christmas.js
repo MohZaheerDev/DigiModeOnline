@@ -9,29 +9,42 @@
   const hero = document.querySelector('.hero-section');
 
 
-  if(matchMedia('(prefers-reduced-motion: reduce), (max-width: 760px)').matches||navigator.connection?.saveData)return;
-  const motionEnabled = true;
-  document.body.classList.add('xmas-motion-on');
-  const layer = document.createElement('div');
-  layer.className = 'xmas-layer';
-  layer.setAttribute('aria-hidden', 'true');
-  const canvas = document.createElement('canvas');
-  canvas.className = 'xmas-snow';
-  layer.append(canvas);
-  document.body.append(layer);
-
-  if (hero) {
-    const heroSnow = document.createElement('canvas');
-    heroSnow.className = 'xmas-hero-snow';
-    heroSnow.setAttribute('aria-hidden', 'true');
-    hero.prepend(heroSnow);
+  if (!hero) return;
+  const motion = matchMedia('(prefers-reduced-motion: reduce), (max-width: 760px)');
+  const sync = () => hero.classList.toggle('motion-paused', document.hidden || !visible || scrolling);
+  let visible = !('IntersectionObserver' in window);
+  let scrolling = false;
+  let resume;
+  window.addEventListener('scroll', () => {
+    if (!visible) return;
+    if (!scrolling) {
+      scrolling = true;
+      sync();
+      stop();
+    }
+    clearTimeout(resume);
+    resume = setTimeout(() => { scrolling = false; sync(); start(); }, 160);
+  }, { passive: true });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+      visible ? start() : stop();
+    }).observe(hero);
   }
+  document.addEventListener('visibilitychange', () => {
+    sync();
+    document.hidden ? stop() : start();
+  });
+  sync();
 
+  // Keep one banner-sized surface behind the copy instead of repainting the viewport.
+  const canvas = document.createElement('canvas');
+  canvas.className = 'xmas-hero-snow';
+  canvas.setAttribute('aria-hidden', 'true');
   const glow = document.createElement('span');
   glow.className = 'xmas-lantern-glow';
   glow.setAttribute('aria-hidden', 'true');
-  document.querySelector('.hero-section')?.append(glow);
-
   const placeOrnament = (host, className = '') => {
     if (!host || host.querySelector(':scope > .xmas-card-ornament')) return;
     const badge = document.createElement('span');
@@ -48,16 +61,8 @@
     document.querySelectorAll('.cat-strip-card, .pillar-item, #featuredProducts .product-card, .shop-update-card, .brand-badge').forEach(card =>
       placeOrnament(card, 'xmas-card-ornament--card'));
   };
-  decorateHome();
-  const cardObserver = new MutationObserver(decorateHome);
-  cardObserver.observe(document.body, { childList: true, subtree: true });
-
-  canvas.hidden = false;
-
-  const ctx = canvas.getContext('2d', { alpha: true });
-  if (!ctx) return;
-  const heroCtx = hero?.querySelector('.xmas-hero-snow')?.getContext('2d', { alpha: true });
-  const heroCanvas = hero?.querySelector('.xmas-hero-snow');
+  let decorated = false;
+  let ctx;
   let width = 0;
   let height = 0;
   let dpr = 1;
@@ -65,7 +70,7 @@
   let frame = 0;
   let lastTime = 0;
   let elapsed = 0;
-  let disposed = false;
+
   const random = (min, max) => min + Math.random() * (max - min);
   const makeParticle = (initial = false) => {
     const depth = Math.random();
@@ -87,19 +92,14 @@
 
   const resize = () => {
     const previousWidth = width;
-    width = window.innerWidth;
-    height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = hero.clientWidth;
+    height = hero.clientHeight;
+    if (!width || !height) return;
+    dpr = Math.min(1, Math.sqrt(1500000 / (width * height)));
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (heroCanvas && heroCtx && hero) {
-      heroCanvas.width = Math.round(hero.clientWidth * dpr);
-      heroCanvas.height = Math.round(hero.clientHeight * dpr);
-      heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    const areaCount = Math.round(width * height / 7600);
-    const count = Math.min(190, Math.max(width < 640 ? 62 : 96, areaCount));
+    const count = Math.min(80, Math.max(32, Math.round(width * height / 16000)));
     if (!previousWidth || !particles.length) particles = Array.from({ length: count }, () => makeParticle(true));
     else {
       particles.length = Math.min(particles.length, count);
@@ -107,69 +107,51 @@
       particles.forEach(p => { p.x = (p.x / previousWidth) * width; });
     }
     particles.sort((a, b) => a.depth - b.depth);
-    if (!motionEnabled) drawStatic();
+
   };
 
-  const drawCrystal = (target, p, offsetY = 0) => {
+  const drawCrystal = (target, p) => {
     target.save();
-    target.translate(p.x, p.y - offsetY);
+    target.translate(p.x, p.y);
     target.rotate(p.rotation);
     target.strokeStyle = `rgba(225, 239, 248, ${p.alpha * .9})`;
-    target.shadowColor = 'rgba(185, 212, 229, .78)';
-    target.shadowBlur = p.depth > .66 ? 5 : 2;
     target.lineWidth = .78;
     target.lineCap = 'round';
+    target.beginPath();
     for (let arm = 0; arm < 6; arm++) {
       target.rotate(Math.PI / 3);
-      target.beginPath();
       target.moveTo(0, 0);
       target.lineTo(0, p.radius * 2.3);
       target.moveTo(0, p.radius * 1.12);
       target.lineTo(-p.radius * .48, p.radius * 1.62);
       target.moveTo(0, p.radius * 1.12);
       target.lineTo(p.radius * .48, p.radius * 1.62);
-      target.stroke();
     }
+    target.stroke();
     target.restore();
   };
 
-  const drawParticle = (target, p, offsetY = 0) => {
+  const drawParticle = (target, p) => {
     target.globalAlpha = p.alpha;
-    if (p.crystalline) drawCrystal(target, p, offsetY);
+    if (p.crystalline) drawCrystal(target, p);
     else {
       target.fillStyle = p.depth > .74 ? '#f5f7fa' : '#dce8ef';
-      target.shadowColor = p.depth > .68 ? 'rgba(235,246,255,.48)' : 'transparent';
-      target.shadowBlur = p.depth > .68 ? 3 : 0;
       target.beginPath();
-      target.ellipse(p.x, p.y - offsetY, p.radius, p.radius * .88, p.rotation, 0, Math.PI * 2);
+      target.ellipse(p.x, p.y, p.radius, p.radius * .88, p.rotation, 0, Math.PI * 2);
       target.fill();
-      target.shadowBlur = 0;
+
     }
     target.globalAlpha = 1;
   };
 
-  const drawStatic = () => {
-    ctx.clearRect(0, 0, width, height);
-    if (heroCtx && heroCanvas && hero) heroCtx.clearRect(0, 0, hero.clientWidth, hero.clientHeight);
-    const heroTop = hero?.getBoundingClientRect().top ?? -Infinity;
-    const heroBottom = hero ? heroTop + hero.clientHeight : -Infinity;
-    for (const p of particles) {
-      drawParticle(ctx, p);
-      if (heroCtx && p.y >= heroTop && p.y <= heroBottom) drawParticle(heroCtx, p, heroTop);
-    }
-    ctx.globalAlpha = 1;
-  };
-
   const render = now => {
-    if (disposed) return;
+    frame = requestAnimationFrame(render);
+    if (now - lastTime < 1000 / 30 - 1) return;
     if (!lastTime) lastTime = now;
     const dt = Math.min((now - lastTime) / 16.67, 2.2);
     lastTime = now;
     elapsed += dt * .012;
     ctx.clearRect(0, 0, width, height);
-    if (heroCtx && heroCanvas && hero) heroCtx.clearRect(0, 0, hero.clientWidth, hero.clientHeight);
-    const heroTop = hero?.getBoundingClientRect().top ?? -Infinity;
-    const heroBottom = hero ? heroTop + hero.clientHeight : -Infinity;
     for (const p of particles) {
       p.y += p.speed * dt;
       p.x += (Math.sin(elapsed + p.phase) * .32 + .18) * dt;
@@ -177,36 +159,36 @@
       p.rotation += p.spin * .012 * dt;
       if (p.y > height + 10 || p.x > width + 12 || p.x < -12) Object.assign(p, makeParticle());
       drawParticle(ctx, p);
-      if (heroCtx && p.y >= heroTop && p.y <= heroBottom) drawParticle(heroCtx, p, heroTop);
     }
     ctx.globalAlpha = 1;
-    frame = requestAnimationFrame(render);
   };
 
-  const start = () => {
-    if (disposed || document.hidden || frame || !motionEnabled) return;
-    lastTime = 0;
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = lastTime = 0;
+  }
+  function start() {
+    if (frame || !visible || scrolling || document.hidden || motion.matches || navigator.connection?.saveData) return;
+    if (!ctx) {
+      ctx = canvas.getContext('2d', { alpha: true });
+      if (!ctx) return;
+      hero.prepend(canvas);
+      hero.append(glow);
+      if (!decorated) {
+        decorated = true;
+        decorateHome();
+        const updates = document.getElementById('shopUpdateGrid');
+        if (updates) new MutationObserver(decorateHome).observe(updates, { childList: true });
+      }
+      resize();
+      if ('ResizeObserver' in window) new ResizeObserver(resize).observe(hero);
+      else window.addEventListener('resize', resize);
+    }
     frame = requestAnimationFrame(render);
-  };
-  const stop = () => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-    lastTime = 0;
-  };
-  const visibility = () => document.hidden ? stop() : start();
-  const cleanup = () => {
-    disposed = true;
-    stop();
-    window.removeEventListener('resize', resize);
-    document.removeEventListener('visibilitychange', visibility);
-    window.removeEventListener('pagehide', cleanup);
-    cardObserver.disconnect();
-    layer.remove();
-  };
-
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
-  document.addEventListener('visibilitychange', visibility);
-  window.addEventListener('pagehide', cleanup, { once: true });
+  }
+  motion.addEventListener('change', () => {
+    canvas.hidden = glow.hidden = motion.matches;
+    motion.matches ? stop() : start();
+  });
   start();
 })();

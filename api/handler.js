@@ -32,11 +32,11 @@ function send(res,status,body,type='application/json; charset=utf-8'){
   if(a){
    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/promo-popup.css"></head>');
    if(theme.active(a.settings())){
-    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/christmas.css?v=8"></head>');
+    body=String(body).replace('</head>','<link rel="stylesheet" href="/css/christmas.css?v=9"></head>');
     body=String(body).replace('<html ','<html data-season="christmas" ');
     const homepage=String(body).includes('id="heroCarousel"');
     if(homepage)body=String(body).replace(/<section[^>]*class="section hero-section"[^>]*>/,tag=>tag+fs.readFileSync(path.join(root,'flight.html'),'utf8'));
-    const scripts='<script src="/js/christmas.js?v=7" defer></script>';
+    const scripts='<script src="/js/christmas.js?v=9" defer></script>';
     body=String(body).replace('</body>',scripts+'</body>');
    }
    body=String(body).replace('</body>','<script src="/js/promo-popup.js" defer></script></body>');

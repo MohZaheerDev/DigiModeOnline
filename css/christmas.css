@@ -109,7 +109,7 @@ html[data-season="christmas"] body.xmas-home .hero-subhead {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: .92;
+  opacity: .8;
 }
 
 .xmas-sleigh-flight {
@@ -201,8 +201,6 @@ html[data-season="christmas"] body.xmas-home .hero-visual {
   position: relative;
   border: 1px solid rgba(229, 240, 247, .48);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 24px rgba(185,212,229,.08), 0 12px 30px rgba(0,0,0,.34), 0 0 20px rgba(214,177,107,.11);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 html[data-season="christmas"] body.xmas-home .pillar-item,
@@ -290,24 +288,6 @@ html[data-season="christmas"] body.xmas-home .site-footer::after {
   pointer-events: none;
 }
 
-.xmas-layer {
-  position: fixed;
-  z-index: 1001;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-}
-
-.xmas-snow {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: .44;
-  pointer-events: none;
-}
-
 .xmas-lantern-glow {
   position: absolute;
   top: 15px;
@@ -331,9 +311,7 @@ html[data-season="christmas"] body.xmas-home .site-footer::after {
   border-radius: 50%;
   background: linear-gradient(145deg, rgba(255,255,255,.18), rgba(185,212,229,.055));
   box-shadow: inset 0 1px 2px rgba(255,255,255,.2), 0 5px 14px rgba(0,0,0,.24);
-  backdrop-filter: blur(8px);
   pointer-events: none;
-  animation: xmas-ornament-float 4.6s ease-in-out infinite;
 }
 
 .xmas-card-ornament img {
@@ -376,10 +354,8 @@ html[data-season="christmas"] body.xmas-home .site-footer::after {
   border-radius: 50%;
   background: linear-gradient(145deg, rgba(255,255,255,.18), rgba(185,212,229,.055));
   box-shadow: inset 0 1px 2px rgba(255,255,255,.2), 0 5px 14px rgba(0,0,0,.24);
-  backdrop-filter: blur(8px);
   object-fit: contain;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .3));
-  animation: xmas-ornament-float 4.2s ease-in-out infinite;
 }
 
 html[data-season="christmas"] body.xmas-home .brand-badge {
@@ -467,3 +443,18 @@ html[data-season="christmas"] body.xmas-home .brand-badge {
 @keyframes bound{50%{transform:translateY(-7px)}}
 @media(prefers-reduced-motion:reduce){.flight,.flight *{animation:none!important}.flight{left:auto;right:2%}}
 html[data-season="christmas"] .hero-section{padding-top:clamp(78px,11vw,145px)}
+
+/* This header scrolls away normally. Shrinking it would move the whole page. */
+html[data-season="christmas"] body.xmas-home .site-header.is-sticky .nav-main { height: var(--header-height); }
+html[data-season="christmas"] body.xmas-home .site-header.is-sticky .brand-logo-img { height: 88px; }
+@media (max-width: 640px) {
+  html[data-season="christmas"] body.xmas-home .site-header.is-sticky .brand-logo-img { height: 70px; }
+}
+html[data-season="christmas"] body.xmas-home .hero-section.motion-paused::before,
+.motion-paused .flight, .motion-paused .flight *, .motion-paused .xmas-lantern-glow {
+  animation-play-state: paused;
+}
+@media (max-width: 760px), (prefers-reduced-motion: reduce) {
+  html[data-season="christmas"] body.xmas-home .hero-section::before { animation: none; }
+  .flight svg { filter: none; }
+}
